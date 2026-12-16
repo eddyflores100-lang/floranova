@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="description" content="FloraNova - Identifica plantas con IA, cuida tu jardín y únete a la comunidad verde más grande" />
+    <meta name="theme-color" content="#0b8a4a" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="FloraNova" />
+    
+    <title>FloraNova</title>
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="/floranova/manifest.json" />
+    
+    <!-- Icons - SVGs for now -->
+    <link rel="icon" type="image/svg+xml" href="/floranova/icons/icon-192x192.svg" />
+    <link rel="apple-touch-icon" href="/floranova/icons/icon-192x192.svg" />
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              primary: '#0b8a4a',
+              background: '#ffffff',
+              textPrimary: '#000000',
+              textSecondary: '#666666',
+              surface: '#f8f9fa',
+            },
+            borderRadius: {
+              'xl': '14px',
+            },
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+            },
+            boxShadow: {
+              card: '0 4px 12px rgba(0, 0, 0, 0.05)',
+            }
+          },
+        },
+      };
+    </script>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Leaflet Maps -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <style>
+      body {
+        font-family: 'Inter', sans-serif;
+        background-color: #ffffff;
+        color: #000000;
+        -webkit-font-smoothing: antialiased;
+        -webkit-tap-highlight-color: transparent;
+      }
+      /* Hide scrollbar for clean UI */
+      .no-scrollbar::-webkit-scrollbar {
+        display: none;
+      }
+      .no-scrollbar {
+        -ms-overflow-style: none; 
+        scrollbar-width: none; 
+      }
+      /* PWA install prompt */
+      .pwa-install-banner {
+        position: fixed;
+        bottom: 80px;
+        left: 16px;
+        right: 16px;
+        background: linear-gradient(135deg, #0b8a4a 0%, #065f34 100%);
+        color: white;
+        padding: 16px;
+        border-radius: 16px;
+        box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        z-index: 9999;
+        display: none;
+      }
+      .pwa-install-banner.show {
+        display: block;
+        animation: slideUp 0.3s ease-out;
+      }
+      @keyframes slideUp {
+        from { transform: translateY(100%); opacity: 0; }
+        to { transform: translateY(0); opacity: 1; }
+      }
+      
+      @keyframes scan {
+        0% { top: 0%; opacity: 0; }
+        10% { opacity: 1; }
+        90% { opacity: 1; }
+        100% { top: 100%; opacity: 0; }
+      }
+    </style>
+    
+
+    <script type="importmap">
+    {
+      "imports": {
+        "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
+        "react/": "https://aistudiocdn.com/react@^19.2.0/",
+        "react": "https://aistudiocdn.com/react@^19.2.0",
+        "lucide-react": "https://aistudiocdn.com/lucide-react@^0.554.0",
+        "@google/genai": "https://esm.run/@google/genai"
+      }
+    }
+    </script>
+    <script type="module" crossorigin src="/floranova/assets/index-k12dYSdM.js"></script>
+    <link rel="modulepreload" crossorigin href="/floranova/assets/vendor-CdglivQu.js">
+  </head>
+  <body>
+    <div id="root"></div>
+    
+    <!-- PWA Install Banner -->
+    <div id="pwa-install-banner" class="pwa-install-banner">
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <span style="font-size: 32px;">🌿</span>
+        <div style="flex: 1;">
+          <div style="font-weight: 600; font-size: 16px;">Instalar FloraNova</div>
+          <div style="font-size: 13px; opacity: 0.9;">Acceso rápido desde tu pantalla de inicio</div>
+        </div>
+        <button id="pwa-install-btn" style="background: white; color: #0b8a4a; border: none; padding: 10px 20px; border-radius: 10px; font-weight: 600; cursor: pointer;">
+          Instalar
+        </button>
+        <button id="pwa-dismiss-btn" style="background: transparent; border: none; color: white; font-size: 20px; cursor: pointer; padding: 5px;">
+          ✕
+        </button>
+      </div>
+    </div>
+    
+    
+    <!-- Service Worker Registration -->
+    <script>
+      // Register Service Worker for PWA
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js')
+            .then((registration) => {
+              console.log('🌿 FloraNova SW registered:', registration.scope);
+            })
+            .catch((error) => {
+              console.warn('🌿 FloraNova SW registration failed:', error);
+            });
+        });
+      }
+
+      // PWA Install Prompt
+      let deferredPrompt;
+      const installBanner = document.getElementById('pwa-install-banner');
+      const installBtn = document.getElementById('pwa-install-btn');
+      const dismissBtn = document.getElementById('pwa-dismiss-btn');
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        
+        // Show install banner after 3 seconds
+        setTimeout(() => {
+          if (!localStorage.getItem('pwa-dismissed')) {
+            installBanner.classList.add('show');
+          }
+        }, 3000);
+      });
+
+      installBtn?.addEventListener('click', async () => {
+        if (deferredPrompt) {
+          deferredPrompt.prompt();
+          const { outcome } = await deferredPrompt.userChoice;
+          console.log('🌿 Install outcome:', outcome);
+          deferredPrompt = null;
+          installBanner.classList.remove('show');
+        }
+      });
+
+      dismissBtn?.addEventListener('click', () => {
+        installBanner.classList.remove('show');
+        localStorage.setItem('pwa-dismissed', 'true');
+      });
+
+      window.addEventListener('appinstalled', () => {
+        console.log('🌿 FloraNova installed!');
+        installBanner.classList.remove('show');
+      });
+    </script>
+  <a href="/floranova/astra.html" style="position:fixed;z-index:99999;right:14px;top:14px;background:#175d43;color:white;padding:11px 13px;border-radius:10px;font:600 14px system-ui">Revisar con Astra</a><script defer src="/floranova/assets/flora-voice.js"></script><script defer src="/floranova/assets/flora-agent.js"></script></body>
+</html>
+
